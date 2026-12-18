@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="Offline chemistry question and answer search for phone and Meta Ray-Ban Display glasses." />
+<meta name="mrbd-web-app-capable" content="yes" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0b100f" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Chemistry Offline Search</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<script>
+  /* The glasses Web App can open without hatch_target: a ~600x600 square
+     viewport is the Meta Ray-Ban Display, so treat it as glasses. */
+  (function(){var r=document.documentElement;
+    if(!r.dataset.hatchTarget && r.dataset.hatchView!=="widget"){
+      var w=window.innerWidth,h=window.innerHeight;
+      if(w>=520&&w<=700&&h>=520&&h<=700&&Math.abs(w-h)<=70) r.dataset.hatchTarget="display_glasses";
+    }})();
+</script>
+<style>
+  :root{
+    --bg:#eef3f2; --panel:#ffffff; --ink:#12211e; --muted:#5b6f6a;
+    --line:#d5e0dd; --accent:#0e7c6b; --accent-ink:#ffffff;
+    --amber:#b45309; --amber-bg:#fdf3e3; --mark:#ffe58a; --mark-ink:#12211e;
+    --chip:#e2ebe8; --focus:#0e7c6b; --warn:#b91c1c;
+    --shadow:0 1px 3px rgba(18,33,30,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b100f; --panel:#151d1b; --ink:#eef5f2; --muted:#9db3ad;
+      --line:#26332f; --accent:#2dd4bf; --accent-ink:#06231e;
+      --amber:#fbbf24; --amber-bg:#2a2110; --mark:#facc15; --mark-ink:#111827;
+      --chip:#1d2926; --focus:#2dd4bf; --warn:#f87171;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+
+  header{padding:12px 14px 8px;max-width:920px;width:100%;margin:0 auto}
+  .toprow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0;letter-spacing:-.01em}
+  .counts{color:var(--muted);font-size:13.5px}
+  .counts b{color:var(--ink)}
+  .offline{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--accent);
+    border:1.5px solid var(--accent);border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .searchwrap{display:flex;gap:8px;margin-top:10px}
+  #q{flex:1;min-width:0;font-size:20px;padding:12px 14px;border:2px solid var(--line);
+    border-radius:14px;background:var(--panel);min-height:52px}
+  #q:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+  #clear{border:2px solid var(--line);background:var(--panel);border-radius:14px;
+    padding:0 16px;font-size:15px;font-weight:600;min-height:52px;min-width:52px}
+  .hint{color:var(--muted);font-size:13px;margin:7px 2px 0}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .chip{border:1.5px solid var(--line);background:var(--chip);border-radius:999px;
+    padding:8px 14px;font-size:14.5px;font-weight:600;min-height:40px}
+  .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  #topic{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;
+    padding:8px 12px;font-size:14.5px;font-weight:600;min-height:40px;max-width:100%}
+  #lettersbtn,#menubtn{display:none}
+  .ghint{display:none}
+  .dhint{display:none}
+  #letters{position:fixed;inset:0;background:#000;color:#f4faf7;z-index:30;display:none;
+    flex-direction:column;padding:14px;gap:10px}
+  #letters.open{display:flex}
+  .lhead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;direction:rtl}
+  #lquery{font-size:30px;font-weight:800;min-height:42px;overflow-wrap:anywhere}
+  #lcount{color:#2dd4bf;font-size:18px;font-weight:700}
+  .lgrid{display:flex;flex-direction:column;gap:8px;flex:1}
+  .lrow{display:flex;gap:8px;flex:1}
+  .lrow .lkey{flex:1}
+  .lrow.digits{flex:.62}
+  .lrow.digits .lkey{font-size:21px;min-height:44px;color:#a7bcb4}
+  #lscope{color:#a7bcb4;font-size:16px;font-weight:700}
+  #lpreview{direction:rtl;text-align:right;color:#d7e6df;font-size:16.5px;line-height:1.4;min-height:23px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lkey{border:2px solid #2a3a35;background:#101614;color:#f4faf7;border-radius:14px;
+    font-size:27px;font-weight:750;min-height:58px;padding:4px 0}
+  .lactions{display:flex;gap:8px}
+  .lactions button{flex:1;border:2px solid #2a3a35;background:#16211d;color:#f4faf7;
+    border-radius:14px;font-size:19px;font-weight:800;min-height:58px;padding:8px 4px}
+  #ldone{background:#2dd4bf;color:#04211b;border-color:#2dd4bf}
+  .lhint{color:#a7bcb4;font-size:15.5px;margin:0;text-align:center}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #gprep{display:none}
+  .tool{border:1.5px solid var(--accent);color:var(--accent);background:transparent;
+    border-radius:12px;padding:9px 14px;font-size:14.5px;font-weight:700;min-height:44px}
+  .tool.solid{background:var(--accent);color:var(--accent-ink)}
+  #help{display:none;margin-top:10px;background:var(--panel);border:1.5px solid var(--line);
+    border-radius:14px;padding:14px 16px;font-size:15px;max-height:46dvh;overflow:auto}
+  #help.open{display:block}
+  #help h2{font-size:16px;margin:14px 0 6px}
+  #help h2:first-child{margin-top:0}
+  #help ol,#help ul{margin:6px 0;padding-left:22px}
+  #help li{margin:4px 0}
+  #help .ar{direction:rtl;text-align:right;font-size:16px;line-height:1.9}
+  #help .ar ol{padding-left:0;padding-right:22px}
+  .prep{list-style:none;padding:0!important;margin:8px 0!important}
+  .prep li{background:var(--chip);border-radius:10px;padding:8px 12px;margin:6px 0!important}
+  .prep .ok{color:var(--accent);font-weight:800}
+  .prep .no{color:var(--warn);font-weight:800}
+  .prep .wait{color:var(--muted);font-weight:800}
+
+  main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;width:100%}
+  .wrap{max-width:920px;margin:0 auto;padding:6px 14px 28px}
+  #status{color:var(--muted);font-size:13.5px;margin:8px 2px 10px}
+  .startwords{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+  .startwords button{border:1.5px dashed var(--accent);color:var(--accent);background:transparent;
+    border-radius:999px;padding:8px 14px;font-weight:700;min-height:40px;font-size:15px}
+  .card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;
+    padding:14px 16px;margin:0 0 12px;box-shadow:var(--shadow);cursor:pointer;text-align:left;width:100%}
+  .card:hover{border-color:var(--accent)}
+  .card.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+  .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:7px}
+  .cat{font-weight:700;color:var(--accent)}
+  .warn{color:var(--warn);font-weight:800}
+  .pin{margin-left:auto;border:1.5px solid var(--line);background:transparent;border-radius:10px;
+    min-width:40px;min-height:36px;font-size:17px;line-height:1;color:var(--muted);padding:4px 8px}
+  .pin[aria-pressed="true"]{color:var(--amber);border-color:var(--amber);background:var(--amber-bg)}
+  .qq{font-size:17.5px;font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere}
+  .aa{margin-top:9px;background:var(--amber-bg);border-radius:12px;padding:10px 12px;
+    font-size:16.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .aa .lab{font-weight:800;color:var(--amber);margin-right:6px}
+  .ee{margin-top:9px;color:var(--muted);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .ee .lab{font-weight:700;color:var(--ink)}
+  mark{background:var(--mark);color:var(--mark-ink);border-radius:3px;padding:0 1px}
+  #more{display:none;width:100%;padding:14px;border-radius:14px;border:2px solid var(--accent);
+    background:transparent;color:var(--accent);font-weight:800;font-size:16px;min-height:52px}
+  .empty{text-align:center;color:var(--muted);padding:36px 16px;font-size:16px}
+
+  #detail{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;flex-direction:column;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  #detail.open{display:flex}
+  .dbar{display:flex;gap:8px;align-items:center;padding:12px 14px;max-width:920px;width:100%;margin:0 auto}
+  .dbtn{border:1.5px solid var(--line);background:var(--panel);border-radius:12px;
+    padding:10px 16px;font-weight:700;min-height:48px;font-size:15px}
+  .dpos{color:var(--muted);font-size:13.5px;margin:0 auto}
+  .dbody{flex:1;overflow-y:auto;width:100%}
+  .dwrap{max-width:920px;margin:0 auto;padding:6px 18px 40px}
+  .dwrap .qq{font-size:26px;line-height:1.45}
+  .dwrap .aa{font-size:23px;line-height:1.5;padding:16px}
+  .dwrap .ee{font-size:18px;line-height:1.6}
+  .dsrc{margin-top:16px;color:var(--muted);font-size:14px;border-top:1.5px solid var(--line);padding-top:12px}
+
+  /* Big-button menu + section picker (glasses home; also usable on phone) */
+  #gmenu,#gpicker{position:fixed;inset:0;background:#000;color:#f4faf7;z-index:15;
+    display:none;flex-direction:column;padding:16px;gap:10px}
+  #gpicker{z-index:16}
+  #gmenu.open,#gpicker.open{display:flex}
+  body:has(#gmenu.open) header,body:has(#gmenu.open) main,
+  body:has(#gpicker.open) header,body:has(#gpicker.open) main,
+  body:has(#letters.open) header,body:has(#letters.open) main{visibility:hidden}
+  .gmtitle{font-size:23px;font-weight:800;margin:0}
+  .gmsub{color:#a7bcb4;font-size:15.5px;margin:2px 0 4px;line-height:1.45}
+  .gmbtn{display:block;width:100%;text-align:right;direction:rtl;border:2px solid #2a3a35;
+    background:#101614;color:#f4faf7;border-radius:16px;padding:13px 16px;min-height:78px}
+  .gmbtn .t{display:block;font-size:25px;font-weight:800;line-height:1.25}
+  .gmbtn .d{display:block;color:#a7bcb4;font-size:15.5px;margin-top:2px}
+  .gmrow{display:flex;gap:8px}
+  .gmrow .gmbtn{flex:1;min-height:56px;padding:10px 6px;text-align:center}
+  .gmrow .gmbtn .t{font-size:17.5px}
+  .gmbtn:focus,.gpbtn:focus{outline:3px solid #2dd4bf;outline-offset:2px;
+    border-color:#2dd4bf;background:#17352e;color:#fff}
+  .gmhint{color:#a7bcb4;font-size:15px;margin:0;text-align:center}
+  #gmenu #gprep{margin-top:auto}
+  .gphead{display:flex;align-items:center;gap:10px}
+  .gphead .gmtitle{flex:1}
+  #gpback{border:2px solid #2a3a35;background:#16211d;color:#f4faf7;border-radius:12px;
+    font-size:17px;font-weight:800;min-height:50px;padding:8px 16px}
+  #gpback:focus{outline:3px solid #2dd4bf;outline-offset:2px;border-color:#2dd4bf;background:#17352e}
+  #gplist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+  .gpbtn{display:flex;align-items:baseline;gap:10px;width:100%;text-align:right;direction:rtl;
+    border:2px solid #2a3a35;background:#101614;color:#f4faf7;border-radius:14px;
+    padding:12px 15px;min-height:58px;font-size:20px;font-weight:750}
+  .gpbtn .n{margin-inline-start:auto;color:#2dd4bf;font-size:16px;font-weight:800;white-space:nowrap}
+  .gpbtn .d{color:#a7bcb4;font-size:14.5px;font-weight:600}
+  @media (max-width:700px){
+    #lettersbtn,#menubtn{display:block;border:2px solid var(--accent);background:var(--accent);
+      color:var(--accent-ink);border-radius:14px;padding:0 12px;font-size:16px;font-weight:800;
+      min-height:52px;white-space:nowrap}
+  }
+  /* Meta Ray-Ban Display: 600x600, black = transparent, big type, D-pad friendly */
+  html[data-hatch-target="display_glasses"]{
+    --bg:#000000;--panel:#101614;--ink:#f4faf7;--muted:#a7bcb4;--line:#2a3a35;
+    --accent:#2dd4bf;--accent-ink:#04211b;--amber:#fbbf24;--amber-bg:#241b08;
+    --mark:#facc15;--mark-ink:#111827;--chip:#16211d;--focus:#2dd4bf;--warn:#f87171;--shadow:none;
+  }
+  html[data-hatch-target="display_glasses"] body{font-size:19px}
+  html[data-hatch-target="display_glasses"] header{padding:8px 14px 4px}
+  html[data-hatch-target="display_glasses"] h1{font-size:19px}
+  html[data-hatch-target="display_glasses"] .counts{display:none}
+  html[data-hatch-target="display_glasses"] .offline{font-size:12px;padding:2px 8px}
+  html[data-hatch-target="display_glasses"] .hint,
+  html[data-hatch-target="display_glasses"] .tools,
+  html[data-hatch-target="display_glasses"] #topic,
+  html[data-hatch-target="display_glasses"] #help{display:none!important}
+  html[data-hatch-target="display_glasses"] .startwords{margin:2px 0 8px;gap:6px}
+  html[data-hatch-target="display_glasses"] .startwords button{font-size:16px;min-height:42px;padding:6px 13px}
+  html[data-hatch-target="display_glasses"] .startwords button:nth-child(n+7){display:none}
+  html[data-hatch-target="display_glasses"] #gprep{display:flex;gap:10px;align-items:center;margin-top:8px}
+  html[data-hatch-target="display_glasses"] #gprepbtn{border:2px solid var(--accent);background:var(--accent);color:var(--accent-ink);
+    border-radius:12px;padding:9px 16px;font-size:17px;font-weight:800;min-height:48px;white-space:nowrap}
+  html[data-hatch-target="display_glasses"] #gprepstatus{font-size:15.5px;color:var(--muted);line-height:1.35}
+  html[data-hatch-target="display_glasses"] .searchwrap{margin-top:6px}
+  html[data-hatch-target="display_glasses"] #q{font-size:23px;min-height:54px;padding:8px 12px}
+  html[data-hatch-target="display_glasses"] #clear{min-height:54px}
+  html[data-hatch-target="display_glasses"] .filters{margin-top:7px;gap:6px}
+  html[data-hatch-target="display_glasses"] .chip{font-size:15px;min-height:40px;padding:6px 11px}
+  html[data-hatch-target="display_glasses"] #topic{font-size:15px;min-height:40px;padding:6px 10px}
+  html[data-hatch-target="display_glasses"] #status{margin:5px 2px 7px;font-size:13px}
+  html[data-hatch-target="display_glasses"] .qq{font-size:21px}
+  html[data-hatch-target="display_glasses"] .aa{font-size:20px}
+  html[data-hatch-target="display_glasses"] .ee{font-size:16.5px}
+  html[data-hatch-target="display_glasses"] .dwrap .qq{font-size:30px}
+  html[data-hatch-target="display_glasses"] .dwrap .aa{font-size:26px}
+  html[data-hatch-target="display_glasses"] .dwrap .ee{font-size:20px}
+  html[data-hatch-target="display_glasses"] header{padding:8px 12px 2px}
+  html[data-hatch-target="display_glasses"] .toprow{gap:8px}
+  html[data-hatch-target="display_glasses"] .offline{font-size:11.5px;padding:2px 7px}
+  html[data-hatch-target="display_glasses"] #clear{padding:0 12px;font-size:16px}
+  html[data-hatch-target="display_glasses"] #lettersbtn,
+  html[data-hatch-target="display_glasses"] #menubtn{display:block;border:2px solid var(--accent);
+    background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:0 13px;
+    font-size:17px;font-weight:800;min-height:54px;white-space:nowrap}
+  html[data-hatch-target="display_glasses"] #menubtn{background:transparent;color:var(--accent)}
+  html[data-hatch-target="display_glasses"] .ghint{display:block;color:var(--muted);
+    font-size:15px;line-height:1.45;margin:6px 2px 0}
+  html[data-hatch-target="display_glasses"] .ghint b{color:var(--ink)}
+  html[data-hatch-target="display_glasses"] .filters{flex-wrap:nowrap;gap:6px}
+  html[data-hatch-target="display_glasses"] .chip{flex:1;padding:6px 2px;font-size:15px;
+    min-height:42px;text-align:center;white-space:nowrap}
+  html[data-hatch-target="display_glasses"] #gprep{margin-top:6px}
+  html[data-hatch-target="display_glasses"] #gprepbtn{min-height:42px;font-size:15.5px;padding:6px 12px}
+  html[data-hatch-target="display_glasses"] #gprepstatus{font-size:13.5px}
+  html[data-hatch-target="display_glasses"] .wrap{padding:2px 12px 24px}
+  html[data-hatch-target="display_glasses"] .card{padding:12px 14px;margin-bottom:10px;max-height:402px;overflow:hidden}
+  html[data-hatch-target="display_glasses"] #status,html[data-hatch-target="display_glasses"] .empty{direction:rtl;text-align:right}
+  html[data-hatch-target="display_glasses"] .ghint{direction:rtl;text-align:right}
+  html[data-hatch-target="display_glasses"] .dhint{direction:rtl}
+  html[data-hatch-target="display_glasses"] .card .src,
+  html[data-hatch-target="display_glasses"] .card .pin{display:none}
+  html[data-hatch-target="display_glasses"] button:focus,
+  html[data-hatch-target="display_glasses"] .card:focus,
+  html[data-hatch-target="display_glasses"] #q:focus{outline:3px solid var(--focus);outline-offset:2px}
+  html[data-hatch-target="display_glasses"] .card:focus{border-color:var(--accent);background:#14201c}
+  html[data-hatch-target="display_glasses"] .lkey:focus,
+  html[data-hatch-target="display_glasses"] .lactions button:focus{outline:3px solid #2dd4bf;
+    outline-offset:2px;border-color:#2dd4bf;background:#17352e;color:#ffffff}
+  html[data-hatch-target="display_glasses"] #ldone:focus{background:#2dd4bf;color:#04211b}
+  html[data-hatch-target="display_glasses"] #dprev,
+  html[data-hatch-target="display_glasses"] #dnext,
+  html[data-hatch-target="display_glasses"] #dpin{display:none}
+  html[data-hatch-target="display_glasses"] .dhint{display:block;color:var(--muted);font-size:15px}
+  @media (max-width:520px){
+    h1{font-size:18px}.offline{margin-left:0}
+    #q{font-size:18px}.dwrap .qq{font-size:22px}.dwrap .aa{font-size:20px}
+    .searchwrap{flex-wrap:wrap}
+    #q{order:-1;flex-basis:100%}
+    #menubtn,#clear,#lettersbtn{flex:1}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="toprow">
+    <h1>Chemistry Search</h1>
+    <span class="counts"><b>1,374</b> entries · 557 lectures · 817 question bank · exam Fri 25 Dec</span>
+    <span class="offline" id="offbadge">● Checking offline…</span>
+  </div>
+  <div class="searchwrap">
+    <button id="menubtn" type="button" aria-label="القائمة: المحاضرات وبنك الأسئلة والبحث">☰ قائمة</button>
+    <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+      placeholder="Type the first word… e.g. Which" aria-label="Search questions and answers" />
+    <button id="clear" type="button" aria-label="Clear search">Clear</button>
+    <button id="lettersbtn" type="button" aria-label="اكتب بالحروف">⌨ حروف</button>
+  </div>
+  <p class="ghint" id="ghint"><b>☰ قائمة:</b> محاضرات وبنك أسئلة · <b>⌨ حروف:</b> بحث بالكتابة · لفوق من أول سؤال للأزرار</p>
+  <p class="hint">Search runs as you type — first letters are enough. Questions starting with your word come first. Answer is always shown with the question.</p>
+  <div class="filters" role="group" aria-label="Filters">
+    <button class="chip" type="button" data-f="all" aria-pressed="true">All · 1,374</button>
+    <button class="chip" type="button" data-f="lec" aria-pressed="false">Lectures · 557</button>
+    <button class="chip" type="button" data-f="qb" aria-pressed="false">Question Bank · 817</button>
+    <button class="chip" type="button" data-f="warn" aria-pressed="false">⚠ Check · 44</button>
+    <button class="chip" type="button" data-f="pin" aria-pressed="false" id="pinchip">★ Pinned · 0</button>
+    <select id="topic" aria-label="Filter by lecture or topic"><option value="">All lectures &amp; topics</option></select>
+  </div>
+  <div class="tools">
+    <button class="tool solid" id="download" type="button">⬇ Download offline copy (phone)</button>
+    <button class="tool" id="prepbtn" type="button">جهّز للأوفلاين على النظارة · Prepare offline</button>
+    <button class="tool" id="helpbtn" type="button" aria-expanded="false">Glasses link + offline help</button>
+  </div>
+  <section id="help" aria-label="Help">
+    <div class="ar" lang="ar">
+      <h2>البحث من النظارة من غير نت (الشغل والقطر)</h2>
+      <p>أيوه، في حل. البحث نفسه <b>مش بيحتاج نت أبدًا</b>: الـ1,374 سؤال وإجابة موجودين جوه الصفحة، وكل بحث بيحصل على الجهاز نفسه. النت بيتلزم بس عشان الصفحة <b>تفتح أول مرة</b> وتتخزن. بعد كده عندك طريقتين:</p>
+      <ol>
+        <li><b>الطريقة المضمونة:</b> افتح الصفحة على النظارة وانت على النت قبل ما تخرج (من البيت أو قبل الشغل)، و<b>سيبها مفتوحة</b> في الخلفية وما تقفلهاش. طول ما هي مفتوحة، البحث شغال حتى لو النت قطع خالص والموبايل مش معاك.</li>
+        <li><b>الطريقة التانية:</b> لو الصفحة اتخزنت في كاش النظارة، هتفتح من غير نت حتى لو قفلتها. دي محتاجة تجربة على نظارتك (الخطوات تحت).</li>
+      </ol>
+      <p><b>حالة التجهيز على الجهاز ده دلوقتي:</b></p>
+      <ul class="prep">
+        <li id="prep-data"><span class="wait">…</span> الأسئلة جوه الصفحة — البحث مش بيكلم أي سيرفر.</li>
+        <li id="prep-cache"><span class="wait">…</span> نسخة الصفحة متخزنة على الجهاز ده.</li>
+        <li id="prep-persist"><span class="wait">…</span> التخزين الدائم (عشان الكاش ما يتمسحش لوحده).</li>
+        <li id="prep-net"><span class="wait">…</span> حالة النت دلوقتي.</li>
+      </ul>
+      <p><b>جرّب قبل ما تعتمد عليها في الشغل:</b></p>
+      <ol>
+        <li>وانت على النت، افتح الصفحة <b>على النظارة نفسها</b> ودوس زر «جهّز للأوفلاين» اللي ظاهر فيها (التجهيز على الموبايل بيخزن على الموبايل بس، مش النظارة)، واستنى لما الحالة تبقى ✓.</li>
+        <li>افتح الصفحة على النظارة وابحث عن <b>graham</b> للتأكد.</li>
+        <li>حط الموبايل في <b>وضع الطيران</b> (أو سيبه في أوضة تانية زي ما بيحصل في الشغل)، اقفل الصفحة على النظارة وافتحها تاني وابحث.</li>
+        <li>لو فتحت وبحثت: تمام، الكاش شغال وتقدر تقفل وتفتح من غير نت. لو طلبت نت: استخدم الطريقة المضمونة — افتحها على النت قبل ما تخرج وسيبها مفتوحة طول اليوم.</li>
+        <li>كل فترة (أو بعد تحديث النظارة) افتحها مرة على النت عشان الكاش يتجدد، خصوصًا قبل مشوار مهم.</li>
+      </ol>
+      <h2>ربطها بالنظارة (Web App)</h2>
+      <ol>
+        <li>افتح تطبيق <b>Meta AI</b> على الموبايل.</li>
+        <li><b>Devices</b> ← اختار نظارة <b>Meta Ray-Ban Display</b>.</li>
+        <li><b>App connections ← Web Apps ← Add a Web App</b>.</li>
+        <li>الاسم: <b>Chemistry Search</b>، والصق رابط الصفحة دي واضغط <b>Connect</b>.</li>
+        <li>هتظهر في قائمة تطبيقات النظارة — افتحها من هناك.</li>
+      </ol>
+      <h2>تشتغل من غير نت؟</h2>
+      <ul>
+        <li>كل الـ1,374 سؤال ومعلومة بينزلوا <b>مع الصفحة ويتخزنوا على الجهاز</b> — البحث مش بيكلم أي سيرفر.</li>
+        <li><b>الموبايل:</b> دوس «Download offline copy» واحفظ الملف، وافتحه في أي وقت من غير نت خالص. دي النسخة المضمونة 100%.</li>
+        <li><b>النظارة:</b> افتحها أول مرة وانت على النت عشان تنزل وتتخزن، وبعدين جرّب: اقفل الداتا والواي فاي وافتحها وابحث. لو الكاش اتمسح في أي وقت، افتحها مرة واحدة على النت قبل المشوار.</li>
+        <li>ملحوظة: أي حد معاه الرابط يقدر يفتح نسخة الويب ويشوف الأسئلة — مفيهاش أي معلومات شخصية.</li>
+      </ul>
+      <h2>التحكم بالسوار على النظارة</h2>
+      <ul>
+        <li>أول ما تفتح على النظارة هتلاقي <b>قائمة كبيرة</b>: ابحث بالحروف، المحاضرات، بنك الأسئلة. اسحب لفوق/لتحت للاختيار واضغط بالسوار للفتح.</li>
+        <li><b>للكتابة:</b> اختار «⌨ ابحث بالحروف» (أو اضغط على خانة البحث) — هتفتح لوحة حروف على الشاشة تكتب بيها حرف حرف بالسوار. دي بتشتغل دايمًا ومن غير نت، ومش محتاجة لوحة مفاتيح النظارة.</li>
+        <li><b>للتقليب:</b> اختار «📚 المحاضرات» واختار محاضرة، أو «📝 بنك الأسئلة» وقلّب بالترتيب أو حسب الموضوع. جوه الأسئلة: لتحت/لفوق للتنقّل، واضغط لفتح السؤال كبير، وشمال/يمين للسؤال اللي قبله/بعده.</li>
+        <li>من أي مكان: زر <b>☰ قائمة</b> بيرجعك للقائمة الرئيسية، وزر <b>⌨ حروف</b> بيفتح الكتابة. اسحب لفوق من أول سؤال عشان توصل للأزرار دي.</li>
+      </ul>
+      <h2>يعني إيه «بيتا»؟</h2>
+      <p>بيتا يعني نسخة تجريبية لسه بتتطوّر: Muse على النظارات لسه مش واصل لكل الموديلات والمناطق، فممكن مميزات تتغيّر أو تتأخر. عشان كده الصفحة دي معمولة كـWeb App مستقلة — بتشتغل على Display من غير ما تستنى البيتا.</p>
+    </div>
+    <h2>Keyboard / Neural Band</h2>
+    <ul>
+      <li><b>↑ ↓</b> move through results · <b>Enter</b> open big view · <b>← →</b> previous / next entry · <b>Esc</b> back · <b>/</b> jump to search.</li>
+      <li>★ pins an entry for last-minute review. Pins are saved on this device only.</li>
+      <li>⚠ Check = 44 entries where the question, options, figure, or convention is ambiguous — the PDF had no answer key, so answers were derived. Review those against your lecture notes.</li>
+    </ul>
+  </section>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <p id="status" aria-live="polite"></p>
+    <div class="startwords" id="startwords" aria-label="Common first words"></div>
+    <div id="results"></div>
+    <button id="more" type="button">Show more results</button>
+  </div>
+</main>
+
+<section id="detail" aria-label="Entry detail">
+  <div class="dbar">
+    <button class="dbtn" id="dback" type="button">← Back</button>
+    <span class="dpos" id="dpos"></span>
+    <span class="dhint">↑↓ قراءة · ←→ سؤال تاني</span>
+    <button class="dbtn" id="dprev" type="button" aria-label="Previous entry">‹ Prev</button>
+    <button class="dbtn" id="dnext" type="button" aria-label="Next entry">Next ›</button>
+    <button class="dbtn" id="dpin" type="button" aria-pressed="false">☆ Pin</button>
+  </div>
+  <div class="dbody"><div class="dwrap" id="dbody"></div></div>
+</section>
+
+<section id="gmenu" aria-label="القائمة الرئيسية">
+  <div>
+    <p class="gmtitle">Chemistry Search</p>
+    <p class="gmsub">النسخة الجديدة — اختار عايز تعمل إيه. كل حاجة شغالة من غير نت ومن غير الموبايل.</p>
+  </div>
+  <button class="gmbtn" id="gm-search" type="button"><span class="t">⌨ ابحث بالحروف</span><span class="d">اكتب أول كلمة من السؤال، زي Which أو Graham</span></button>
+  <button class="gmbtn" id="gm-lec" type="button"><span class="t">📚 المحاضرات</span><span class="d">557 معلومة وسؤال · اختار محاضرة وقلّب فيها</span></button>
+  <button class="gmbtn" id="gm-qb" type="button"><span class="t">📝 بنك الأسئلة</span><span class="d">817 سؤال · قلّب بالترتيب أو حسب الموضوع</span></button>
+  <div class="gmrow">
+    <button class="gmbtn" id="gm-all" type="button"><span class="t">الكل · 1,374</span></button>
+    <button class="gmbtn" id="gm-warn" type="button"><span class="t">⚠ راجع · 44</span></button>
+    <button class="gmbtn" id="gm-pin" type="button"><span class="t">★ المثبّتة</span></button>
+  </div>
+  <div id="gprep">
+    <button id="gprepbtn" type="button">⬇ جهّز للأوفلاين</button>
+    <span id="gprepstatus" aria-live="polite"></span>
+  </div>
+  <p class="gmhint">اسحب بالسوار لفوق / لتحت للاختيار، واضغط للفتح</p>
+</section>
+
+<section id="gpicker" aria-label="اختار قسم">
+  <div class="gphead">
+    <p class="gmtitle" id="gptitle"></p>
+    <button id="gpback" type="button">← القائمة</button>
+  </div>
+  <div id="gplist"></div>
+  <p class="gmhint">اسحب لتحت / لفوق للتقليب في القائمة، واضغط للفتح</p>
+</section>
+
+<section id="letters" aria-label="اكتب بالحروف">
+  <div class="lhead"><div id="lquery" aria-live="polite"></div><div id="lscope"></div><div id="lcount" aria-live="polite"></div></div>
+  <p id="lpreview" aria-live="polite"></p>
+  <div class="lgrid" id="lgrid"></div>
+  <div class="lactions">
+    <button id="lback" type="button">⌫ حرف</button>
+    <button id="lclear" type="button">مسح الكل</button>
+    <button id="lmenu" type="button">☰ القائمة</button>
+    <button id="ldone" type="button">عرض النتائج ✓</button>
+  </div>
+  <p class="lhint">اسحب بالسوار للتنقّل بين الحروف واضغط لاختيار الحرف — النتائج بتتحدّث على طول</p>
+</section>
+
+<script id="chem-main">
+"use strict";
+/* All 1,374 entries embedded: [kind 0=lecture 1=question bank, question, answer, category, explanation, source] */
+/* Entries load from data.js AFTER first paint, so the menu shows
+   immediately on the glasses instead of waiting for the full library.
+   In the downloaded phone file the data is inlined before this script. */
+var DATA = window.DATA || [];
+var DATA_READY = false;
+var FIRSTWORDS = ["Which", "What", "The", "Give", "How", "Identify", "In", "Figure", "Fill", "Select", "Graph", "MO", "Calculate", "Worked"];
+var PAGE = document.documentElement.dataset.hatchTarget==="display_glasses" ? 12 : 60;
+var state = { q:"", filter:"all", topic:"", shown:PAGE, results:[], sel:-1, detail:-1 };
+var pins = {};
+try { pins = JSON.parse(localStorage.getItem("chem-pins-v1") || "{}") || {}; } catch(e){ pins = {}; }
+
+var $ = function(id){ return document.getElementById(id); };
+var qEl=$("q"), resEl=$("results"), statusEl=$("status"), moreEl=$("more"),
+    startEl=$("startwords"), topicEl=$("topic"), detailEl=$("detail");
+
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function isWarn(r){ return r[4].indexOf("⚠")>=0 || r[2].indexOf("⚠")>=0; }
+
+/* topic select: lectures 1-8 + question-bank topics (case-merged) */
+var LECTURES=[], QBTOPICS=[];
+function buildTopics(){
+  var lec={}, qb={};
+  DATA.forEach(function(r){
+    var parts=r[3].split("·"), head=(parts[0]||"").trim(), tail=parts.slice(1).join("·").trim();
+    if(r[0]===0){ lec[head]=(lec[head]||0)+1; }
+    else if(tail){ var k=tail.toLowerCase(); if(!qb[k]) qb[k]={label:tail,n:0}; qb[k].n++; }
+  });
+  var g1=document.createElement("optgroup"); g1.label="Lectures";
+  Object.keys(lec).sort().forEach(function(k){
+    var o=document.createElement("option"); o.value="L:"+k; o.textContent=k+" ("+lec[k]+")"; g1.appendChild(o);
+  });
+  var g2=document.createElement("optgroup"); g2.label="Question Bank topics";
+  Object.keys(qb).sort().forEach(function(k){
+    var o=document.createElement("option"); o.value="T:"+k;
+    o.textContent=qb[k].label+" ("+qb[k].n+")"; g2.appendChild(o);
+  });
+  topicEl.appendChild(g1); topicEl.appendChild(g2);
+  LECTURES=Object.keys(lec).sort().map(function(k){ return {head:k,n:lec[k]}; });
+  QBTOPICS=Object.keys(qb).sort().map(function(k){ return {key:k,label:qb[k].label,n:qb[k].n}; });
+}
+
+function tokens(q){ return q.toLowerCase().split(/[^a-z0-9\u00c0-\u024f\u0370-\u03ff]+/).filter(Boolean); }
+function wordStarts(hay, tok){
+  var i=hay.indexOf(tok);
+  while(i>=0){
+    if(i===0 || /[^a-z0-9]/.test(hay.charAt(i-1))) return true;
+    i=hay.indexOf(tok, i+1);
+  }
+  return false;
+}
+function score(r, toks, raw){
+  var q=r[1].toLowerCase(), a=r[2].toLowerCase(), c=r[3].toLowerCase(), e=r[4].toLowerCase();
+  var s=0;
+  for(var i=0;i<toks.length;i++){
+    var t=toks[i];
+    if(q.indexOf(t)<0 && a.indexOf(t)<0 && c.indexOf(t)<0 && e.indexOf(t)<0) return -1;
+    if(wordStarts(q,t)) s+=30; else if(q.indexOf(t)>=0) s+=18;
+    if(wordStarts(a,t)) s+=8; else if(a.indexOf(t)>=0) s+=4;
+    if(c.indexOf(t)>=0) s+=6;
+    if(e.indexOf(t)>=0) s+=2;
+  }
+  var bare=q.replace(/^q?\d+(\.\d+)?[.)]?\s*/,"");
+  if(raw && bare.indexOf(raw)===0) s+=200;          /* question starts with typed text */
+  else if(toks.length && wordStarts(bare,toks[0]) && bare.indexOf(toks[0])===0) s+=120;
+  if(pins[r._i]) s+=1;
+  return s;
+}
+
+function passes(r){
+  if(state.filter==="lec" && r[0]!==0) return false;
+  if(state.filter==="qb" && r[0]!==1) return false;
+  if(state.filter==="warn" && !isWarn(r)) return false;
+  if(state.filter==="pin" && !pins[r._i]) return false;
+  if(state.topic){
+    var parts=r[3].split("·"), head=(parts[0]||"").trim(), tail=parts.slice(1).join("·").trim().toLowerCase();
+    if(state.topic.charAt(0)==="L"){ if(r[0]!==0 || head!==state.topic.slice(2)) return false; }
+    else { if(r[0]!==1 || tail!==state.topic.slice(2)) return false; }
+  }
+  return true;
+}
+function run(){
+  if(!DATA_READY){ statusEl.textContent="بيحمّل الأسئلة… Loading 1,374 entries…"; return; }
+  var raw=state.q.trim().toLowerCase(), toks=tokens(state.q), out=[];
+  for(var i=0;i<DATA.length;i++){
+    var r=DATA[i];
+    if(!passes(r)) continue;
+    if(!toks.length){ out.push([pins[r._i]?1:0, i]); continue; }
+    var s=score(r,toks,raw);
+    if(s>=0) out.push([s,i]);
+  }
+  out.sort(function(x,y){ return y[0]-x[0] || x[1]-y[1]; });
+  state.results=out.map(function(x){ return x[1]; });
+  state.sel=-1;
+  render();
+}
+function hi(text, toks){
+  var out=esc(text);
+  toks.forEach(function(t){
+    if(t.length<2) return;
+    var re=new RegExp("("+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig");
+    out=out.replace(re,"<mark>$1</mark>");
+  });
+  return out;
+}
+function cardHTML(idx, toks){
+  var r=DATA[idx], warn=isWarn(r);
+  return '<div class="meta"><span class="cat">'+esc(r[3])+'</span>'
+    + (warn?'<span class="warn">⚠ Check</span>':"")
+    + '<span class="src">'+esc(r[5])+'</span>'
+    + '<button class="pin" type="button" data-pin="'+idx+'" aria-pressed="'+(!!pins[idx])+'" aria-label="Pin entry">'+(pins[idx]?"★":"☆")+'</button></div>'
+    + '<div class="qq">'+hi(r[1],toks)+'</div>'
+    + '<div class="aa"><span class="lab">A:</span>'+hi(r[2],toks)+'</div>'
+    + (r[4]?'<div class="ee"><span class="lab">Why: </span>'+hi(r[4],toks)+'</div>':"");
+}
+var IS_GLASSES = document.documentElement.dataset.hatchTarget === "display_glasses";
+function render(){
+  var toks=tokens(state.q), total=state.results.length;
+  var show=Math.min(state.shown,total);
+  $("pinchip").textContent=(IS_GLASSES?"★ ":"★ Pinned · ")+Object.keys(pins).length;
+  startEl.style.display = (!state.q && state.filter==="all" && !state.topic) ? "flex" : "none";
+  if(!total){
+    statusEl.textContent="";
+    resEl.innerHTML='<div class="empty">'+(IS_GLASSES
+      ? "مفيش نتائج. جرّب حروف أقل، أو امسح البحث، أو اختار قسم تاني من ☰ القائمة."
+      : "No matches. Try fewer letters, another word from the question, or clear the filters.")+'</div>';
+    moreEl.style.display="none"; updateLetters(); return;
+  }
+  statusEl.textContent = IS_GLASSES
+    ? (state.q ? total+" نتيجة لـ “"+state.q.trim()+"” — ظاهر "+show
+               : total+" سؤال ومعلومة — ظاهر "+show+". اسحب لتحت للتقليب، أو ⌨ حروف للبحث.")
+    : state.q
+      ? total+" match"+(total===1?"":"es")+" for “"+state.q.trim()+"” — showing "+show
+      : total+" entries — showing "+show+". Type a first word to search.";
+  var html="";
+  for(var i=0;i<show;i++){
+    var idx=state.results[i];
+    html+='<article class="card'+(i===state.sel?" sel":"")+'" tabindex="0" role="button" data-i="'+i+'" aria-label="Open entry">'
+        + cardHTML(idx,toks) + "</article>";
+  }
+  resEl.innerHTML=html;
+  moreEl.style.display = show<total ? "block" : "none";
+  moreEl.textContent=IS_GLASSES ? "عرض المزيد ("+(total-show)+" باقي) ↓" : "Show more results ("+(total-show)+" left)";
+  updateLetters();
+}
+FIRSTWORDS.forEach(function(w){
+  var b=document.createElement("button"); b.type="button"; b.textContent=w;
+  b.addEventListener("click",function(){ qEl.value=w; state.q=w; state.shown=PAGE; saveState(); run();
+    if(IS_GLASSES){ var c=resEl.querySelector(".card"); if(c){ state.sel=0; markSel(); c.focus(); c.scrollIntoView({block:"nearest"}); } else qEl.focus(); }
+    else qEl.focus(); });
+  startEl.appendChild(b);
+});
+
+var deb=null;
+qEl.addEventListener("input",function(){
+  clearTimeout(deb);
+  deb=setTimeout(function(){ state.q=qEl.value; state.shown=PAGE; saveState(); run(); },40);
+});
+qEl.addEventListener("change",function(){
+  /* The glasses composer commits the finished text in one go. */
+  if(qEl.value!==state.q){ state.q=qEl.value; state.shown=PAGE; saveState(); run(); }
+});
+$("clear").addEventListener("click",function(){
+  qEl.value=""; state.q=""; state.shown=PAGE; saveState(); run(); qEl.focus();
+});
+document.querySelectorAll(".chip").forEach(function(ch){
+  ch.addEventListener("click",function(){
+    document.querySelectorAll(".chip").forEach(function(c){ c.setAttribute("aria-pressed","false"); });
+    ch.setAttribute("aria-pressed","true");
+    state.filter=ch.getAttribute("data-f"); state.topic=""; topicEl.value="";
+    state.shown=PAGE; saveState(); run();
+    if(IS_GLASSES) focusFirstCard();
+  });
+});
+topicEl.addEventListener("change",function(){ state.topic=topicEl.value; state.shown=PAGE; saveState(); run(); });
+moreEl.addEventListener("click",function(){
+  var firstNew=state.shown; state.shown+=PAGE; render();
+  if(IS_GLASSES){ var c=resEl.querySelector('[data-i="'+firstNew+'"]');
+    if(c){ state.sel=firstNew; markSel(); c.focus(); c.scrollIntoView({block:"nearest"}); } }
+});
+
+/* ---- Menu / picker / browse (glasses home) ---- */
+var menuEl=$("gmenu"), pickerEl=$("gpicker");
+function setFilterUI(){
+  document.querySelectorAll(".chip").forEach(function(c){
+    c.setAttribute("aria-pressed",String(c.getAttribute("data-f")===state.filter));
+  });
+}
+function focusFirstCard(){
+  var c=resEl.querySelector(".card");
+  if(c){ state.sel=0; markSel(); c.focus(); c.scrollIntoView({block:"start"}); return true; }
+  $("menubtn").focus(); return false;
+}
+function applyBrowse(filter, topic){
+  state.filter=filter; state.topic=topic||""; topicEl.value=state.topic;
+  state.q=""; qEl.value=""; state.shown=PAGE;
+  setFilterUI(); saveState(); run();
+  menuEl.classList.remove("open"); pickerEl.classList.remove("open"); lettersEl.classList.remove("open");
+  focusFirstCard();
+}
+function openMenu(){
+  pickerEl.classList.remove("open"); lettersEl.classList.remove("open");
+  menuEl.classList.add("open");
+  $("gm-search").focus();
+}
+function openPicker(kind){
+  menuEl.classList.remove("open");
+  $("gptitle").textContent = kind==="lec" ? "📚 المحاضرات" : "📝 بنك الأسئلة";
+  var list=$("gplist"); list.innerHTML="";
+  function add(label, sub, n, fn){
+    var b=document.createElement("button"); b.type="button"; b.className="gpbtn";
+    b.innerHTML="<span>"+esc(label)+(sub?' <span class="d">'+esc(sub)+"</span>":"")+'</span><span class="n">'+n+"</span>";
+    b.addEventListener("click",fn); list.appendChild(b); return b;
+  }
+  var first;
+  if(kind==="lec"){
+    add("⌨ ابحث داخل المحاضرات","اكتب أول كلمة","",function(){
+      state.filter="lec"; state.topic=""; topicEl.value=""; setFilterUI(); saveState(); run(); openLetters();
+    });
+    first=add("كل المحاضرات","قلّب في الـ557 كلهم بالترتيب","557",function(){ applyBrowse("lec",""); });
+    LECTURES.forEach(function(L){
+      add(L.head.replace("Lecture","محاضرة"),"قلّب فيها بالترتيب",L.n,function(){ applyBrowse("lec","L:"+L.head); });
+    });
+  } else {
+    add("⌨ ابحث داخل بنك الأسئلة","اكتب أول كلمة أو رقم السؤال","",function(){
+      state.filter="qb"; state.topic=""; topicEl.value=""; setFilterUI(); saveState(); run(); openLetters();
+    });
+    first=add("كل بنك الأسئلة","قلّب في الـ817 كلهم بالترتيب","817",function(){ applyBrowse("qb",""); });
+    QBTOPICS.forEach(function(T){
+      add(T.label,"",T.n,function(){ applyBrowse("qb","T:"+T.key); });
+    });
+  }
+  pickerEl.classList.add("open");
+  if(first){ first.focus(); first.scrollIntoView({block:"nearest"}); }
+}
+$("menubtn").addEventListener("click",openMenu);
+$("gm-search").addEventListener("click",function(){
+  state.filter="all"; state.topic=""; topicEl.value=""; setFilterUI(); saveState(); run(); openLetters();
+});
+$("gm-lec").addEventListener("click",function(){ openPicker("lec"); });
+$("gm-qb").addEventListener("click",function(){ openPicker("qb"); });
+$("gm-all").addEventListener("click",function(){ applyBrowse("all",""); });
+$("gm-warn").addEventListener("click",function(){ applyBrowse("warn",""); });
+$("gm-pin").addEventListener("click",function(){ applyBrowse("pin",""); });
+$("gpback").addEventListener("click",openMenu);
+function overlayKey(ev, container, extra){
+  if(ev.key==="Enter") return;
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(ev.key)<0) return;
+  ev.preventDefault();
+  var btns=Array.prototype.slice.call(container.querySelectorAll("button"))
+    .filter(function(b){ return b.offsetParent!==null; });
+  if(extra) btns=extra.concat(btns);
+  var i=btns.indexOf(document.activeElement);
+  if(i<0){ if(btns[0]) btns[0].focus(); return; }
+  var j = (ev.key==="ArrowDown"||ev.key==="ArrowRight") ? Math.min(i+1,btns.length-1)
+                                                        : Math.max(i-1,0);
+  btns[j].focus(); btns[j].scrollIntoView({block:"nearest"});
+}
+
+function savePins(){ try{ localStorage.setItem("chem-pins-v1",JSON.stringify(pins)); }catch(e){} }
+function togglePin(idx){
+  if(pins[idx]) delete pins[idx]; else pins[idx]=1;
+  savePins();
+  if(state.filter==="pin" && !state.q) run(); else render();
+  if(detailEl.classList.contains("open")) syncDetailPin();
+}
+resEl.addEventListener("click",function(ev){
+  var pin=ev.target.closest("[data-pin]");
+  if(pin){ ev.stopPropagation(); togglePin(+pin.getAttribute("data-pin")); return; }
+  var card=ev.target.closest(".card");
+  if(card) openDetail(+card.getAttribute("data-i"));
+});
+resEl.addEventListener("keydown",function(ev){
+  var card=ev.target.closest(".card");
+  if(card && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); openDetail(+card.getAttribute("data-i")); }
+});
+
+function openDetail(pos){
+  if(pos<0||pos>=state.results.length) return;
+  state.detail=pos; state.sel=pos;
+  var idx=state.results[pos], r=DATA[idx], toks=tokens(state.q);
+  $("dpos").textContent=(pos+1)+" / "+state.results.length;
+  $("dbody").innerHTML='<div class="meta"><span class="cat">'+esc(r[3])+'</span>'
+    +(isWarn(r)?'<span class="warn">⚠ Check — verify against lecture</span>':"")+"</div>"
+    +'<div class="qq">'+hi(r[1],toks)+'</div>'
+    +'<div class="aa"><span class="lab">A:</span>'+hi(r[2],toks)+'</div>'
+    +(r[4]?'<div class="ee"><span class="lab">Why: </span>'+hi(r[4],toks)+'</div>':"")
+    +'<div class="dsrc">Source: '+esc(r[5])+" · "+(r[0]===0?"Lecture entry":"Question bank entry")+"</div>";
+  detailEl.classList.add("open");
+  detailEl.querySelector(".dbody").scrollTop=0;
+  syncDetailPin();
+  try{ history.pushState({detail:pos},""); }catch(e){}
+  $("dback").focus();
+}
+function syncDetailPin(){
+  var idx=state.results[state.detail], b=$("dpin");
+  b.textContent=pins[idx]?"★ Pinned":"☆ Pin";
+  b.setAttribute("aria-pressed",String(!!pins[idx]));
+}
+function closeDetail(){
+  detailEl.classList.remove("open"); state.detail=-1; render();
+  var card=resEl.querySelector('[data-i="'+state.sel+'"]');
+  if(card){ card.focus(); card.scrollIntoView({block:"nearest"}); } else qEl.focus();
+}
+$("dback").addEventListener("click",closeDetail);
+$("dprev").addEventListener("click",function(){ openDetail(state.detail-1); });
+$("dnext").addEventListener("click",function(){ openDetail(state.detail+1); });
+$("dpin").addEventListener("click",function(){ togglePin(state.results[state.detail]); });
+window.addEventListener("popstate",function(){
+  if(detailEl.classList.contains("open")){ detailEl.classList.remove("open"); state.detail=-1; render(); }
+});
+
+/* Selection highlight without rebuilding the result list (rebuilding on
+   every swipe made the glasses view flip and lose focus). */
+function markSel(){
+  resEl.querySelectorAll(".card").forEach(function(c){
+    c.classList.toggle("sel", +c.getAttribute("data-i")===state.sel);
+  });
+}
+function focusCard(card){
+  if(!card) return false;
+  state.sel=+card.getAttribute("data-i"); markSel();
+  card.focus(); card.scrollIntoView({block:"start"});
+  return true;
+}
+
+/* ---- Letter picker: typing that always works with the Neural Band,
+   even when the glasses composer is unavailable (old firmware). ---- */
+var lettersEl=$("letters"), lqueryEl=$("lquery"), lcountEl=$("lcount");
+var SCOPES={all:"في الكل",lec:"في المحاضرات",qb:"في بنك الأسئلة",warn:"في ⚠ راجع",pin:"في المثبّتة"};
+function updateLetters(){
+  if(!lettersEl || !lettersEl.classList.contains("open")) return;
+  lqueryEl.textContent=qEl.value || "اكتب أول كلمة…";
+  $("lscope").textContent = state.topic && state.topic.charAt(0)==="L"
+    ? "في "+state.topic.slice(2).replace("Lecture","محاضرة")
+    : state.topic ? "في موضوع: "+state.topic.slice(2)
+    : (SCOPES[state.filter]||"");
+  var n=state.results.length;
+  lcountEl.textContent=qEl.value ? n+" نتيجة" : "";
+  var pv=$("lpreview");
+  if(qEl.value && n) pv.textContent="أول نتيجة: "+DATA[state.results[0]][1].replace(/\s+/g," ").slice(0,110);
+  else if(qEl.value) pv.textContent="مفيش نتائج — امسح حرف وجرّب تاني";
+  else pv.textContent="مثال: Which أو Graham أو رقم سؤال زي 303";
+}
+function setQuery(v){
+  qEl.value=v; state.q=v; state.shown=PAGE; saveState(); run();
+}
+(function buildLetters(){
+  var grid=$("lgrid");
+  ["1234567890","QWERTYUIOP","ASDFGHJKL","ZXCVBNM ⌫"].forEach(function(rowStr,ri){
+    var row=document.createElement("div");
+    row.className="lrow"+(ri===0?" digits":"");
+    rowStr.split("").forEach(function(ch){
+      var b=document.createElement("button");
+      b.type="button"; b.className="lkey"; b.setAttribute("data-ch",ch);
+      b.textContent=ch===" "?"␣ مسافة":ch;
+      b.setAttribute("aria-label", ch===" "?"مسافة":ch==="⌫"?"امسح حرف":ch);
+      b.addEventListener("click",function(){
+        if(ch==="⌫") setQuery(qEl.value.slice(0,-1));
+        else setQuery(qEl.value+ch);
+      });
+      row.appendChild(b);
+    });
+    grid.appendChild(row);
+  });
+})();
+function openLetters(){
+  menuEl.classList.remove("open"); pickerEl.classList.remove("open");
+  lettersEl.classList.add("open"); updateLetters();
+  var w=lettersEl.querySelector('[data-ch="W"]')||lettersEl.querySelector(".lkey");
+  if(w) w.focus();
+}
+function closeLetters(toSearch){
+  lettersEl.classList.remove("open");
+  if(toSearch){ qEl.focus(); return; }
+  if(!focusCard(resEl.querySelector(".card"))) qEl.focus();
+}
+$("lettersbtn").addEventListener("click",openLetters);
+$("lmenu").addEventListener("click",openMenu);
+qEl.addEventListener("click",function(){ if(IS_GLASSES) openLetters(); });
+$("lback").addEventListener("click",function(){ setQuery(qEl.value.slice(0,-1)); });
+$("lclear").addEventListener("click",function(){ setQuery(""); });
+$("ldone").addEventListener("click",function(){ closeLetters(false); });
+function lettersKey(ev){
+  var rows=Array.prototype.slice.call(lettersEl.querySelectorAll(".lrow")).map(function(r){
+    return Array.prototype.slice.call(r.querySelectorAll(".lkey"));
+  });
+  var acts=[$("lback"),$("lclear"),$("lmenu"),$("ldone")];
+  var ae=document.activeElement, ai=acts.indexOf(ae), ri=-1, ci=-1;
+  rows.forEach(function(r,i){ var j=r.indexOf(ae); if(j>=0){ ri=i; ci=j; } });
+  if(ev.key==="Enter") return; /* native button activation */
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(ev.key)<0) return;
+  ev.preventDefault();
+  if(ri>=0){
+    var row=rows[ri];
+    if(ev.key==="ArrowRight" && ci<row.length-1) row[ci+1].focus();
+    else if(ev.key==="ArrowLeft" && ci>0) row[ci-1].focus();
+    else if(ev.key==="ArrowDown"){
+      if(ri<rows.length-1){ var nr=rows[ri+1];
+        nr[Math.min(nr.length-1, Math.round(ci*(nr.length-1)/Math.max(1,row.length-1)))].focus(); }
+      else acts[Math.min(acts.length-1, Math.floor(ci/row.length*acts.length))].focus();
+    }
+    else if(ev.key==="ArrowUp" && ri>0){ var pr=rows[ri-1];
+      pr[Math.min(pr.length-1, Math.round(ci*(pr.length-1)/Math.max(1,row.length-1)))].focus(); }
+  } else if(ai>=0){
+    if(ev.key==="ArrowRight" && ai<acts.length-1) acts[ai+1].focus();
+    else if(ev.key==="ArrowLeft" && ai>0) acts[ai-1].focus();
+    else if(ev.key==="ArrowUp"){ var last=rows[rows.length-1];
+      last[Math.min(last.length-1, Math.round(ai*(last.length-1)/(acts.length-1)))].focus(); }
+  } else if(rows.length && rows[1]) rows[1][0].focus();
+}
+
+/* ---- Glasses D-pad navigation (Neural Band / temple swipe = arrows,
+   pinch = Enter). Up from the first result returns to the search box;
+   pinch on the search box is left alone so the glasses composer opens. ---- */
+function glassesKey(ev){
+  var ae=document.activeElement;
+  if(ev.key==="Enter"){
+    /* Pinch on the search box opens OUR letter keyboard: the glasses
+       composer/keyboard does not appear for this page, so never wait for it. */
+    if(ae===qEl){ ev.preventDefault(); openLetters(); return; }
+    var card=ae && ae.closest ? ae.closest(".card") : null;
+    if(card){ ev.preventDefault(); openDetail(+card.getAttribute("data-i")); }
+    return; /* buttons activate natively */
+  }
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(ev.key)<0) return;
+  ev.preventDefault();
+  var cards=Array.prototype.slice.call(resEl.querySelectorAll(".card"));
+  var chips=Array.prototype.slice.call(document.querySelectorAll(".chip"));
+  var starts=Array.prototype.slice.call(startEl.querySelectorAll("button"))
+    .filter(function(b){ return b.offsetParent!==null; });
+  var row=[$("menubtn"),qEl,$("clear"),$("lettersbtn")];
+  var ri=row.indexOf(ae), ci=chips.indexOf(ae), si=starts.indexOf(ae);
+  var di=cards.indexOf(ae);
+  var selChip=document.querySelector('.chip[aria-pressed="true"]')||chips[0];
+  function toCards(){ return focusCard(cards[0]); }
+  if(ri>=0){
+    if(ev.key==="ArrowRight") row[Math.min(ri+1,row.length-1)].focus();
+    else if(ev.key==="ArrowLeft") row[Math.max(ri-1,0)].focus();
+    else if(ev.key==="ArrowDown" && selChip) selChip.focus();
+    return;
+  }
+  if(ci>=0){
+    if(ev.key==="ArrowRight" && ci<chips.length-1) chips[ci+1].focus();
+    else if(ev.key==="ArrowLeft" && ci>0) chips[ci-1].focus();
+    else if(ev.key==="ArrowUp") qEl.focus();
+    else if(ev.key==="ArrowDown"){ if(starts[0]) starts[0].focus(); else if(!toCards()) $("menubtn").focus(); }
+    return;
+  }
+  if(si>=0){
+    if(ev.key==="ArrowRight" && si<starts.length-1) starts[si+1].focus();
+    else if(ev.key==="ArrowLeft" && si>0) starts[si-1].focus();
+    else if(ev.key==="ArrowUp" && selChip) selChip.focus();
+    else if(ev.key==="ArrowDown") toCards();
+    return;
+  }
+  if(di>=0){
+    if(ev.key==="ArrowDown"){
+      if(di<cards.length-1) focusCard(cards[di+1]);
+      else if(moreEl.style.display!=="none") moreEl.focus();
+    }
+    else if(ev.key==="ArrowUp"){
+      if(di>0) focusCard(cards[di-1]);
+      else if(selChip) selChip.focus(); /* up from first card -> section buttons */
+    }
+    else if(ev.key==="ArrowRight" && di<cards.length-1) focusCard(cards[di+1]);
+    else if(ev.key==="ArrowLeft" && di>0) focusCard(cards[di-1]);
+    return;
+  }
+  if(ae===moreEl){
+    if(ev.key==="ArrowUp") focusCard(cards[cards.length-1]);
+    return;
+  }
+  openMenu();
+}
+
+document.addEventListener("keydown",function(ev){
+  var inDetail=detailEl.classList.contains("open");
+  var inLetters=lettersEl.classList.contains("open");
+  var inPicker=pickerEl.classList.contains("open");
+  var inMenu=menuEl.classList.contains("open");
+  if(ev.key==="Escape"){
+    if(inLetters) openMenu();
+    else if(inPicker) openMenu();
+    else if(inDetail) closeDetail();
+    else if(inMenu){ menuEl.classList.remove("open"); if(!focusFirstCard()) qEl.focus(); }
+    else if(IS_GLASSES) openMenu();
+    return;
+  }
+  if(inLetters){ lettersKey(ev); return; }
+  if(inPicker){ overlayKey(ev,pickerEl); return; }
+  if(inMenu){ overlayKey(ev,menuEl); return; }
+  if(ev.key==="/" && document.activeElement!==qEl && !inDetail){ ev.preventDefault(); qEl.focus(); qEl.select(); return; }
+  if(inDetail){
+    if(ev.key==="ArrowRight"){ ev.preventDefault(); openDetail(state.detail+1); }
+    else if(ev.key==="ArrowLeft"){ ev.preventDefault(); openDetail(state.detail-1); }
+    else if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){
+      ev.preventDefault();
+      var db=detailEl.querySelector(".dbody");
+      db.scrollTop += ev.key==="ArrowDown" ? 240 : -240; /* read, don't switch question */
+    }
+    return;
+  }
+  if(IS_GLASSES){ glassesKey(ev); return; }
+  if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){
+    if(document.activeElement===topicEl) return;
+    ev.preventDefault();
+    var n=Math.min(state.shown,state.results.length);
+    if(!n) return;
+    state.sel = ev.key==="ArrowDown"
+      ? Math.min(state.sel+1,n-1)
+      : Math.max(state.sel-1,0);
+    markSel();
+    var card=resEl.querySelector('[data-i="'+state.sel+'"]');
+    if(card){ card.focus(); card.scrollIntoView({block:"nearest"}); }
+  }
+  if(ev.key==="Enter" && document.activeElement===qEl && state.results.length){
+    ev.preventDefault(); openDetail(0);
+  }
+});
+
+$("helpbtn").addEventListener("click",function(){
+  var h=$("help"), open=h.classList.toggle("open");
+  this.setAttribute("aria-expanded",String(open));
+});
+
+/* Download a single self-contained HTML file for guaranteed phone offline use */
+$("download").addEventListener("click",function(){
+  function finish(dataText){
+    var clone=document.documentElement.cloneNode(true);
+    var r=clone.querySelector("#results"); if(r) r.innerHTML="";
+    var sw=clone.querySelector("#startwords"); if(sw) sw.innerHTML="";
+    var st=clone.querySelector("#status"); if(st) st.textContent="";
+    var inp=clone.querySelector("#q"); if(inp) inp.removeAttribute("value");
+    var d=clone.querySelector("#detail"); if(d) d.classList.remove("open");
+    clone.querySelectorAll('link[rel="manifest"],link[rel="icon"],link[rel="apple-touch-icon"]')
+      .forEach(function(el){ el.remove(); });
+    ["#gmenu","#gpicker","#letters"].forEach(function(sel){
+      var el=clone.querySelector(sel); if(el) el.classList.remove("open");
+    });
+    var pl=clone.querySelector("#gplist"); if(pl) pl.innerHTML="";
+    var gs=clone.querySelector(".gmsub"); if(gs) gs.textContent=GMSUB;
+    if(dataText){ var old=clone.querySelector("#chem-data-script"); if(old) old.remove(); }
+    if(dataText){
+      var ds=document.createElement("script"); ds.id="chem-data-script";
+      ds.textContent=dataText;
+      var main=clone.querySelector("#chem-main");
+      main.parentNode.insertBefore(ds, main);
+    }
+    var blob=new Blob(["<!doctype html>\n"+clone.outerHTML],{type:"text/html"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="chemistry-offline.html";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+  }
+  var inline=document.getElementById("chem-data-script");
+  if(inline && !inline.getAttribute("src")){ finish(null); return; }
+  fetch("data.js").then(function(r){
+    if(!r.ok) throw new Error("data");
+    return r.text();
+  }).then(finish).catch(function(){
+    statusEl.textContent="Download failed — check the connection and try again.";
+  });
+});
+
+/* Offline: all data is in this page, so search never needs the network once
+   the page is open. The only network moment is loading the page itself, so:
+   store a copy in Cache Storage, ask for persistent storage, try a service
+   worker where the host allows its scope, and report the real state. */
+function saveState(){
+  try{ localStorage.setItem("chem-state-v1",JSON.stringify({q:state.q,filter:state.filter,topic:state.topic})); }catch(e){}
+}
+(function offline(){
+  var badge=$("offbadge"), CACHE="chemistry-glasses-v1";
+  var pageUrl=location.href.split("#")[0];
+  var isFile=location.protocol.indexOf("http")!==0;
+  var cached=false, persisted=null;
+  var swState=isFile?"file":("serviceWorker" in navigator?"pending":"unsupported");
+  var swPromise=null;
+  function mark(id, cls, sym, text){
+    var el=$(id); if(!el) return;
+    el.innerHTML='<span class="'+cls+'">'+sym+'</span> '+text;
+  }
+  function refresh(){
+    if(isFile){
+      badge.textContent="✓ Offline file — no network needed";
+      mark("prep-cache","ok","✓","ده ملف محلي على الجهاز — بيفتح ويبحث من غير نت على طول.");
+      mark("prep-persist","ok","✓","الملف محفوظ عندك؛ ما تمسحوش من Downloads.");
+    } else if(!navigator.onLine){
+      badge.textContent="● Offline — searching local copy";
+    } else if(cached && swState==="ready"){
+      badge.textContent="✓ Stored · test offline reopen";
+    } else if(cached){
+      badge.textContent="● Finishing offline setup…";
+    } else {
+      badge.textContent="● Online — not saved yet";
+    }
+    mark("prep-data","ok","✓","1,374 سؤال وإجابة بينزلوا مع الصفحة ويتخزنوا على الجهاز — البحث مش بيكلم أي سيرفر.");
+    if(!isFile){
+      if(cached && swState==="ready") mark("prep-cache","ok","✓","الصفحة والأسئلة ومشغّل الأوفلاين جاهزين على الجهاز ده. جرّب تقفل النت وتفتحها تاني للتأكد.");
+      else if(cached && (swState==="error" || swState==="unsupported")) mark("prep-cache","no","✗","الصفحة اتخزنت، لكن مشغّل الأوفلاين مش شغال. اتأكد إن sw.js في جذر الاستضافة وإن الرابط HTTPS.");
+      else if(cached) mark("prep-cache","wait","…","الصفحة والأسئلة اتخزنوا، ولسه بنفعّل مشغّل الأوفلاين. استنى ثواني.");
+      else mark("prep-cache","no","✗","نسخة الصفحة لسه مش متخزنة هنا — دوس «جهّز للأوفلاين» وانت على النت.");
+      if(persisted===true) mark("prep-persist","ok","✓","التخزين الدائم مفعّل — الكاش مش هيتمسح لوحده.");
+      else if(persisted===false) mark("prep-persist","no","!","التخزين الدائم مش مفعّل على الجهاز ده — افتح الصفحة على النت قبل المشوار، وسيبها مفتوحة.");
+    }
+    var gs=$("gprepstatus");
+    if(gs){
+      gs.textContent = !navigator.onLine
+        ? "● أوفلاين دلوقتي — البحث شغال من النسخة اللي على النظارة."
+        : cached && swState==="ready"
+          ? "✓ نسخة متخزنة على النظارة — اقفل النت وجرّب تقفل الصفحة وتفتحها تاني للتأكد."
+          : cached && (swState==="error" || swState==="unsupported")
+          ? "⚠ الصفحة اتخزنت لكن مشغّل الأوفلاين مش شغال — سيبها مفتوحة وجرّب التجهيز تاني على النت."
+          : cached
+          ? "… اتخزنت الصفحة والأسئلة، ولسه بنفعّل مشغّل الأوفلاين. استنى ثواني."
+          : "دوس الزر وانت على النت عشان تتخزن نسخة على النظارة.";
+    }
+    mark("prep-net", navigator.onLine?"ok":"no", navigator.onLine?"✓":"●",
+      navigator.onLine ? "النت متصل دلوقتي — وقت مناسب للتجهيز." : "مفيش نت دلوقتي — وانت شايف الصفحة دي، يعني البحث شغال أوفلاين فعلًا.");
+  }
+  var dataUrl=new URL("data.js", pageUrl).href;
+  function checkCache(){
+    if(isFile || !("caches" in window)) { refresh(); return; }
+    caches.open(CACHE).then(function(c){
+      return Promise.all([c.match(pageUrl,{ignoreSearch:true}), c.match(dataUrl,{ignoreSearch:true})]);
+    }).then(function(hits){
+      cached=!!(hits[0] && hits[1]); refresh();
+    }).catch(function(){ refresh(); });
+  }
+  function storeCopy(){
+    if(isFile || !("caches" in window)) { refresh(); return; }
+    if(!navigator.onLine){ checkCache(); return; }
+    caches.open(CACHE).then(function(c){
+      return Promise.all([
+        c.add(new Request(pageUrl,{cache:"reload"})),
+        c.add(new Request(dataUrl,{cache:"reload"}))
+      ]);
+    }).then(function(){ cached=true; refresh(); return registerSW(); })
+      .then(function(){ refresh(); checkCache(); })
+      .catch(function(){ checkCache(); });
+  }
+  function askPersist(){
+    try{
+      if(navigator.storage && navigator.storage.persist){
+        navigator.storage.persisted().then(function(already){
+          if(already){ persisted=true; refresh(); return; }
+          return navigator.storage.persist().then(function(granted){ persisted=!!granted; refresh(); });
+        }).catch(function(){});
+      }
+    }catch(e){}
+  }
+  window.addEventListener("offline",refresh);
+  window.addEventListener("online",function(){ refresh(); checkCache(); });
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden) refresh(); });
+  $("gprepbtn").addEventListener("click",function(){
+    storeCopy(); askPersist(); refresh();
+  });
+  $("prepbtn").addEventListener("click",function(){
+    var h=$("help"); h.classList.add("open");
+    $("helpbtn").setAttribute("aria-expanded","true");
+    storeCopy(); askPersist(); refresh();
+    h.scrollIntoView({block:"nearest"});
+  });
+  function registerSW(){
+    if(isFile || !("serviceWorker" in navigator)){
+      swState=isFile?"file":"unsupported"; refresh();
+      return Promise.resolve(false);
+    }
+    if(swPromise) return swPromise;
+    swState="pending"; refresh();
+    var timeout=new Promise(function(resolve,reject){
+      setTimeout(function(){ reject(new Error("worker-timeout")); },20000);
+    });
+    var ready=navigator.serviceWorker.register("sw.js",{scope:"./",updateViaCache:"none"})
+      .then(function(reg){
+        if(reg.update) reg.update().catch(function(){});
+        return navigator.serviceWorker.ready;
+      });
+    swPromise=Promise.race([ready,timeout]).then(function(){
+      swState="ready"; refresh(); checkCache(); return true;
+    }).catch(function(){
+      swState="error"; swPromise=null; refresh(); return false;
+    });
+    return swPromise;
+  }
+  setTimeout(registerSW,300);
+  refresh(); checkCache(); askPersist();
+})();
+
+if(IS_GLASSES){
+  qEl.placeholder="اضغط للكتابة بالحروف…";
+  $("clear").textContent="مسح";
+  $("dback").textContent="← رجوع";
+  var chipLabels={all:"الكل",lec:"محاضرات",qb:"بنك الأسئلة",warn:"⚠ 44",pin:"★ 0"};
+  document.querySelectorAll(".chip").forEach(function(c){
+    var t=chipLabels[c.getAttribute("data-f")]; if(t) c.textContent=t;
+  });
+}
+
+/* Restore last search so reopening (e.g. from cache at work) lands in place */
+function restoreState(){
+  try{
+    var saved=JSON.parse(localStorage.getItem("chem-state-v1")||"null");
+    if(!saved) return;
+    if(saved.q && !qEl.value){ state.q=saved.q; qEl.value=saved.q; }
+    if(saved.filter){
+      state.filter=saved.filter;
+      document.querySelectorAll(".chip").forEach(function(c){
+        c.setAttribute("aria-pressed",String(c.getAttribute("data-f")===saved.filter));
+      });
+    }
+    if(saved.topic){ state.topic=saved.topic; topicEl.value=saved.topic; }
+  }catch(e){}
+}
+
+var GMSUB=document.querySelector(".gmsub").textContent;
+function showLoadError(){
+  document.querySelector(".gmsub").textContent=
+    "الأسئلة ما حمّلتش. اتأكد إن النت شغال على الموبايل والنظارة قريبة منه، وبعدين دوس إعادة المحاولة.";
+  statusEl.textContent="";
+  resEl.innerHTML='<div class="empty">الأسئلة ما حمّلتش — النت ممكن يكون ضعيف.<br><br>'
+    +'<button class="tool solid" type="button" id="retryload">إعادة المحاولة · Retry</button></div>';
+  var rb=$("retryload");
+  if(rb){ rb.addEventListener("click",function(){ location.reload(); }); if(IS_GLASSES) rb.focus(); }
+}
+function initData(){
+  if(DATA_READY) return;
+  DATA=window.DATA||[];
+  if(!DATA.length){ showLoadError(); return; }
+  DATA_READY=true;
+  DATA.forEach(function(r,i){ r._i=i; });
+  buildTopics();
+  document.querySelector(".gmsub").textContent=GMSUB;
+  restoreState();
+  run();
+  if(!IS_GLASSES && !qEl.value) qEl.focus();
+}
+if(IS_GLASSES) openMenu();   /* big menu first, even while entries load */
+statusEl.textContent="بيحمّل الأسئلة… Loading 1,374 entries…";
+if(IS_GLASSES) document.querySelector(".gmsub").textContent="بيحمّل الأسئلة… ثواني والبحث يبقى جاهز.";
+if(window.DATA && window.DATA.length) initData();
+else{
+  var ds=document.createElement("script");
+  ds.id="chem-data-script"; ds.src="data.js";
+  ds.onload=initData; ds.onerror=showLoadError;
+  document.body.appendChild(ds);
+}
+</script>
+</body>
+</html>
